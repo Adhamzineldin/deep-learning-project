@@ -1,0 +1,4 @@
+split,samples,negative_count,positive_count,negative_percentage,positive_percentage,word_count_mean,word_count_std,word_count_min,word_count_25_percentile,word_count_median,word_count_75_percentile,word_count_max,missing_text,missing_label,empty_reviews,within_split_duplicates,cross_split_duplicates
+train,8530,4265,4265,50.0,50.0,20.992849,9.371094,1,14,20,27.0,59,0,0,0,0,0
+validation,1066,533,533,50.0,50.0,20.997186,9.63995,1,14,21,27.0,54,0,0,0,0,0
+test,1066,533,533,50.0,50.0,21.22045,9.518807,3,14,20,27.75,52,0,0,0,0,0
