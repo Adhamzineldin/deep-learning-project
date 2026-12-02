@@ -1,7 +1,8 @@
+from pathlib import Path
 
 from datasets import load_from_disk
 
-dataset = load_from_disk("./imdb_dataset")
+dataset = load_from_disk(str(Path(__file__).resolve().parent / "imdb_dataset"))
 
 # See available splits
 print(dataset)
