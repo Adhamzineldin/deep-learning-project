@@ -50,9 +50,7 @@ The baseline implementation lives in `submission/adham_baseline/`:
 - `cli.py`: argument parsing and orchestration.
 - `tests/test_baseline.py`: synthetic regression tests.
 
-The original `adham_train_baseline.py` command and `adham_mlp.py` imports
-remain available as compatibility entry points. Run the regression tests
-from the repository root:
+Run the regression tests from the repository root:
 
 ```sh
 cd submission
@@ -64,7 +62,8 @@ python -m pytest adham_baseline/tests -q
 Run this from the repository root with the project's Python environment active.
 
 ```sh
-python submission/adham_train_baseline.py
+cd submission
+python -m adham_baseline.cli
 ```
 
 The script writes the following files to `submission/artifacts/adham_baseline/`.
