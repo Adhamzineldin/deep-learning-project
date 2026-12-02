@@ -92,16 +92,16 @@ The dataset is already lower-cased and tokenized (`a taut , intelligent
 psychological drama .`). So cleaning only fixes **encoding noise**. We found
 three kinds in the data:
 
-| Problem found in the data | Example (raw → cleaned) | Rows |
-|---|---|---|
-| Windows-1252 control characters (dashes, ellipsis, quotes) | `songs \x97 a few` → `songs -- a few` | 72 |
-| Broken HTML entities (space before `;`) | `can&#8217 ; t do` → `can't do` | 2 |
-| Contraction split by a space | `don' t know` → `don't know` | 1 |
+| Problem found in the data | Example (raw → cleaned) |
+|---|---|
+| Windows-1252 control characters (dashes, ellipsis, quotes) | `songs \x97 a few` → `songs -- a few` |
+| Broken HTML entities (space before `;`) | `can&#8217 ; t do` → `can't do` |
+| Contraction split by a space | `don' t know` → `don't know` |
 
 The cleaner also normalises Unicode (NFC), turns curly quotes and dashes into
 their ASCII forms, removes invisible control characters, and collapses repeated
-whitespace. In total **75 of 10,662 reviews** change, and every change is one
-of the fixes above.
+whitespace. On the Cornell-derived CSVs, **84 of 10,662 reviews** change
+across the three splits.
 
 **Deliberately NOT done**, because it would remove sentiment information:
 
@@ -131,24 +131,22 @@ of the fixes above.
   2019) found head+tail truncation best for IMDb reviews longer than 512
   tokens. Our snippets are at most 59 words, so **no review is truncated**.
   `test_bert_no_review_truncated` checks this.
-* **Choosing `max_length`:** we don't guess. The pipeline tokenizes all three
-  splits, finds the longest review in tokens (including `[CLS]` and `[SEP]`),
-  and picks the smallest value from 32 / 64 / 128 / 256 / 512 that fits it.
-  Using 512 like the paper would cost 4× the memory and compute of 128, all of
-  it spent on padding for these short reviews.
+* **Choosing `max_length`:** the pipeline finds the longest training review
+  in tokens, including `[CLS]` and `[SEP]`, and picks the smallest suitable
+  value from 32, 64, 128, 256, and 512. The same length is applied to every
+  split. Validation and test lengths are reported for diagnostics.
 
-Measured BERT token lengths, including `[CLS]` and `[SEP]` (printed by
-`run_preprocessing`):
+`run_preprocessing` reports the selected length and token statistics and
+truncation counts for each split.
 
-| Split | mean | median | p95 | p99 | max |
-|---|---|---|---|---|---|
-| Train | 27.4 | 27 | 47 | 56 | 78 |
-| Validation | 27.3 | 27 | 49 | 55 | 72 |
-| Test | 27.7 | 27 | 48 | 57 | 67 |
+| Split | Mean tokens | Median | p95 | p99 | Max | Truncated at 128 |
+|---|---:|---:|---:|---:|---:|---:|
+| Train | 27.45 | 27 | 48 | 57 | 73 | 0 |
+| Validation | 27.22 | 26 | 47 | 54 | 63 | 0 |
+| Test | 27.26 | 26 | 47 | 54 | 78 | 0 |
 
-Chosen `max_length`: **128**. The longest review has 78 tokens, which is more
-than 64, so 128 is the smallest candidate that fits. **Reviews truncated: 0**
-in every split.
+The longest training review has 73 tokens, which selects **128** from the
+candidate lengths.
 
 ### DataLoaders
 
@@ -169,15 +167,14 @@ length, and `batch_size` can be changed.
 |---|---|---|
 | `token_pattern` | `(?u)\w[\w']*\|[!?]` | Keeps `can't`, `won't`, `doesn't` whole, and keeps `!` and `?`. scikit-learn's default pattern turns `can't` into `can` and `won't` into `won`, which loses the negation. |
 | `stop_words` | `None` | Keeps *not*, *no*, *but*, *never*. |
-| `ngram_range` | (1, 2) | Bigrams capture phrases like *not quite*, *too much*, *too long*, *too bad*. Phrases must appear in at least 2 training reviews (`min_df`); *not good* is in only 1, so it is filtered out. |
+| `ngram_range` | (1, 2) | Bigrams capture phrases like *not quite* and *too much*. Phrases must appear in at least 2 training reviews (`min_df`). |
 | `min_df` | 2 | Ignores terms that appear in only one training review (noise, typos). |
 | `max_features` | 20,000 | Keeps the MLP input layer a manageable size. |
 | `sublinear_tf` | True | Uses 1 + log(tf), so repeated words don't dominate. |
 | `lowercase` | True | |
 | dtype | float32 | Half the memory of float64, and it matches PyTorch's default. |
 
-Result: **20,000 features** (the cap is reached; about 25,000 terms appear in at
-least 2 training reviews). Matrix shapes are train (8530, 20000), validation
+Result: **20,000 features**. Matrix shapes are train (8530, 20000), validation
 (1066, 20000) and test (1066, 20000).
 
 **No data leakage:** the vectorizer's vocabulary and IDF weights come **only

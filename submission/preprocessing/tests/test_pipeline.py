@@ -124,20 +124,45 @@ def test_tfidf_shapes(tfidf):
 
 def test_tfidf_keeps_negations_and_punctuation(tfidf):
     vocab = tfidf["vectorizer"].vocabulary_
-    # bigrams must appear in >= 2 train reviews (min_df=2): "too much" is in
-    # 39, "not quite" in 16. ("not good" is in only 1, so it is filtered out.)
+    # Bigrams such as "too much" must appear in at least two training reviews.
     for term in ["not", "no", "can't", "isn't", "!", "?", "too much", "not quite"]:
         assert term in vocab, term
 
 
 def test_tfidf_fitted_on_train_only(splits, tfidf):
+    import numpy as np
+
     from preprocessing.tfidf_pipeline import make_vectorizer
 
     train_only = make_vectorizer().fit(splits["train"]["text"])
     assert train_only.vocabulary_ == tfidf["vectorizer"].vocabulary_
+    np.testing.assert_array_equal(train_only.idf_, tfidf["vectorizer"].idf_)
 
 
 # ---------------------------------------------------------------- BERT
+
+def test_bert_max_length_uses_only_training_text():
+    from preprocessing.bert_pipeline import build_bert_datasets
+
+    pytest.importorskip("torch")
+
+    def tokenizer(texts, max_length=None, **kwargs):
+        lengths = [len(text.split()) + 2 for text in texts]
+        if max_length is None:
+            return {"input_ids": [[1] * length for length in lengths]}
+        return {
+            key: [[0] * max_length for _ in texts]
+            for key in ("input_ids", "attention_mask", "token_type_ids")
+        }
+
+    splits = {
+        "train": {"text": ["short review"], "label": [0]},
+        "validation": {"text": ["long " * 80], "label": [1]},
+        "test": {"text": ["long " * 120], "label": [1]},
+    }
+    _, info = build_bert_datasets(splits, tokenizer=tokenizer, verbose=False)
+    assert info["max_length"] == 32
+    assert info["truncated"] == {"train": 0, "validation": 1, "test": 1}
 
 @pytest.fixture(scope="session")
 def bert(splits):

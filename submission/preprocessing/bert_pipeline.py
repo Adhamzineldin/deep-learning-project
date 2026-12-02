@@ -1,7 +1,7 @@
 """BERT tokenization pipeline: input_ids, attention_mask, padding,
 truncation and PyTorch DataLoaders for bert-base-uncased.
 
-Typical use (Member 4 / BERT training):
+Typical use (Member 5 / BERT training):
 
     from preprocessing.bert_pipeline import build_bert_dataloaders
     loaders, info = build_bert_dataloaders(batch_size=32)
@@ -17,7 +17,7 @@ import math
 from .text_preprocessing import DEFAULT_DATA_DIR, SPLITS, load_splits
 
 MODEL_NAME = "bert-base-uncased"
-# Candidate sequence lengths; the smallest one that fits every review wins.
+# Choose the smallest candidate that fits the training reviews.
 LENGTH_CANDIDATES = (32, 64, 128, 256, 512)
 BERT_MAX_POSITIONS = 512
 
@@ -110,7 +110,7 @@ def build_bert_datasets(
     data_dir=DEFAULT_DATA_DIR,
     verbose: bool = True,
 ):
-    """Encode all three splits. ``max_length=None`` measures it on the data.
+    """Encode all three splits. ``max_length=None`` selects it from train only.
 
     Returns (datasets, info) where info holds the tokenizer, chosen
     max_length and the token-length statistics for the documentation.
@@ -120,9 +120,8 @@ def build_bert_datasets(
 
     lengths = {s: token_lengths(splits[s]["text"], tokenizer) for s in SPLITS}
     stats = {s: length_report(lengths[s]) for s in SPLITS}
-    all_lengths = [n for s in SPLITS for n in lengths[s]]
     if max_length is None:
-        max_length = choose_max_length(all_lengths)
+        max_length = choose_max_length(lengths["train"])
     truncated = {s: sum(n > max_length for n in lengths[s]) for s in SPLITS}
 
     datasets = {
