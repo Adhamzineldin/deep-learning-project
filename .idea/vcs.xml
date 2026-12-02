@@ -2,7 +2,5 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/BERT4doc-Classification" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/fine-tune-bert-for-text-classification" vcs="Git" />
   </component>
 </project>

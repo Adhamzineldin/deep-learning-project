@@ -20,8 +20,9 @@ from pathlib import Path
 SPLITS = ("train", "validation", "test")
 LABELS = {0: "negative", 1: "positive"}
 
-# Dataset/ folder at the repository root (preprocessing/ is one level down).
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "Dataset"
+DEFAULT_DATA_DIR = (
+    Path(__file__).resolve().parents[2] / "data" / "processed" / "rotten_tomatoes"
+)
 
 # Numeric HTML entities in this dataset were split by the original tokenizer,
 # e.g. "can&#8217 ; t" - allow optional spaces before the semicolon.

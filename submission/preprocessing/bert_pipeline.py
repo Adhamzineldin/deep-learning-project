@@ -70,7 +70,7 @@ def encode_texts(texts, tokenizer, max_length: int) -> dict:
         list(texts),
         add_special_tokens=True,     # [CLS] ... [SEP]
         padding="max_length",
-        truncation=True,             # head truncation; see PREPROCESSING.md
+        truncation=True,             # head truncation; see docs/PREPROCESSING.md
         max_length=max_length,
         return_attention_mask=True,
         return_token_type_ids=True,

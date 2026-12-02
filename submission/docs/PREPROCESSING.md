@@ -1,7 +1,7 @@
 # Preprocessing and Data Pipeline (Member 3)
 
-This folder turns Member 2's split files (`Dataset/train.csv`, `validation.csv`,
-`test.csv`) into ready-to-train inputs for both models:
+The `preprocessing/` package turns Member 2's split files in
+`data/processed/rotten_tomatoes/` into ready-to-train inputs for both models:
 
 * **Baseline:** TF-IDF features → MLP
 * **Main model:** fine-tuned `bert-base-uncased`
@@ -17,9 +17,10 @@ This folder turns Member 2's split files (`Dataset/train.csv`, `validation.csv`,
 
 ## 1. Quick start
 
-From the repository root (locally or in Colab):
+From the repository root (locally or in Colab), enter the submission folder:
 
 ```bash
+cd submission
 pip install -r preprocessing/requirements.txt
 pytest preprocessing/tests -v                 # check the pipeline first
 python -m preprocessing.run_preprocessing     # writes artifacts/
