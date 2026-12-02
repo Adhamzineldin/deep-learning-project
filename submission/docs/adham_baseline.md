@@ -40,6 +40,25 @@ after epoch 2. The gap indicates overfitting. Validation accuracy peaked at
 79.55% in epoch 1, while validation cross-entropy was lowest in epoch 2.
 The run selected the checkpoint by cross-entropy.
 
+## Code structure
+
+The baseline implementation lives in `submission/adham_baseline/`:
+
+- `model.py`: MLP architecture.
+- `training.py`: batch processing, epoch training, checkpoint selection and evaluation.
+- `reporting.py`: metrics, reports and artifact serialization.
+- `cli.py`: argument parsing and orchestration.
+- `tests/test_baseline.py`: synthetic regression tests.
+
+The original `adham_train_baseline.py` command and `adham_mlp.py` imports
+remain available as compatibility entry points. Run the regression tests
+from the repository root:
+
+```sh
+cd submission
+python -m pytest adham_baseline/tests -q
+```
+
 ## Reproduce the run
 
 Run this from the repository root with the project's Python environment active.
