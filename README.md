@@ -83,13 +83,54 @@ pip install -r requirements.txt
 
 The trained model checkpoint is named `best_model.pt`.
 
-Place the checkpoint inside:
+**The checkpoint is not included in the GitHub repository because of its large file size (approximately 418 MB). Each team member must download it separately using the shared Google Drive link below.**
+
+[Download BERT Model Checkpoint - Google Drive](https://drive.google.com/drive/folders/1f5Xi5dV6fn6tDiIuwXu-gZ8_60dV4Tkn?usp=sharing)
+
+#### Steps to Download and Set Up the Checkpoint
+
+1. Open the [Google Drive folder](https://drive.google.com/drive/folders/1f5Xi5dV6fn6tDiIuwXu-gZ8_60dV4Tkn?usp=sharing).
+2. Download the `best_model.pt` file to your computer.
+3. Open your local project folder.
+4. Navigate to `submission/bert_fine_tune/`.
+5. Place the downloaded `best_model.pt` file directly inside that folder.
+
+The final project structure should look like this:
 
 ```text
-submission/bert_fine_tune/best_model.pt
+deep-learning-project/
+│
+├── submission/
+│   └── bert_fine_tune/
+│       ├── best_model.pt
+│       ├── model.py
+│       ├── train_bert.py
+│       ├── training.py
+│       └── test_model.py
+│
+├── data/
+│   └── processed/
+│       └── rotten_tomatoes/
+│
+├── app.py
+└── requirements.txt
 ```
 
-The checkpoint is not included in the repository because of its large file size. Each team member must obtain it from the shared team storage.
+**Important:** Make sure the checkpoint filename is exactly `best_model.pt`, and do not place it inside another folder.
+
+To verify that the checkpoint is in the correct location, run this command from the repository root:
+
+```powershell
+Test-Path submission\bert_fine_tune\best_model.pt
+```
+
+The expected output is:
+
+```text
+True
+```
+
+Each team member needs to download the checkpoint only once. There is no need to train the model again to run the evaluation.
 
 ### Run Evaluation
 
@@ -133,7 +174,7 @@ Confusion Matrix:
 
 The project includes a Streamlit app that uses the trained BERT model to predict the sentiment of a movie review.
 
-Make sure the checkpoint is placed at:
+Make sure the checkpoint is downloaded from the shared Google Drive folder and placed at:
 
 ```text
 submission/bert_fine_tune/best_model.pt
