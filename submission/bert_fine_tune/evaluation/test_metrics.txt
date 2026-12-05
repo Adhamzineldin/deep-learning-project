@@ -1,0 +1,8 @@
+Accuracy: 0.8705
+Precision: 0.8508
+Recall: 0.8987
+F1-score: 0.8741
+TN: 449
+FP: 84
+FN: 54
+TP: 479

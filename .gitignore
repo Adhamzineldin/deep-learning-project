@@ -4,3 +4,7 @@ artifacts/
 __pycache__/
 .pytest_cache/
 /references/.upstream-git/
+.env
+
+# Local BERT checkpoint
+submission/bert_fine_tune/best_model.pt
