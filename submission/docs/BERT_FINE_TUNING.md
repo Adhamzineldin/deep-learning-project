@@ -108,5 +108,7 @@ improvement; see `docs/FINDINGS.md` section 5.
 the probabilities of three BERTs trained with the paper's settings. Its rules (seeds, the
 validation gate against the original's 87.55 validation macro F1, and the success criterion)
 were written in `results/bonus/round2_protocol.md` and committed before any round-2
-training. See `docs/FINDINGS.md` section 6 for the result. We did not run on IMDb, so we make no claim about beating the
+training. The ensembles passed the validation gate (87.77 vs. 87.55) but scored 88.40 ± 0.42
+test accuracy against the original's 88.77 ± 0.54, so round 2 shows no improvement either;
+see `docs/FINDINGS.md` section 6. We did not run on IMDb, so we make no claim about beating the
 paper itself (guidelines §9).

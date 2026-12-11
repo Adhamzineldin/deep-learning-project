@@ -125,4 +125,28 @@ model was trained. Three ensembles (seeds 11–13, 21–23, 31–33), each avera
 probabilities of three BERTs trained with the paper's settings. The test set is used only if
 the mean validation macro F1 beats the original's 87.55.
 
-*Running.* Results: `results/bonus/round2_runs.csv`, `round2_summary.csv`.
+Results (`results/bonus/round2_runs.csv`, `round2_summary.csv`), mean ± std over the three
+ensembles:
+
+| Model | Validation macro F1 | Test accuracy |
+|---|---:|---:|
+| Original (round 1, seeds 1–3) | 87.55 ± 0.38 | **88.77 ± 0.54** |
+| Ensemble of 3 BERTs | 87.77 ± 0.42 | 88.40 ± 0.42 |
+| The same members, one at a time | 87.98 ± 0.17 | 88.40 ± 0.11 |
+
+* The ensembles beat the original on validation (87.77 > 87.55), so the gate passed and the
+  test set was scored once.
+* **On the test set the ensemble did not beat the original** (−0.38 points) and was no better
+  than its own members (88.40 vs. 88.40). By the success criterion fixed in the protocol,
+  **round 2 shows no improvement either.**
+* Why averaging did not help here: the members are the same model trained on the same data,
+  so they agree on most reviews and make the same mistakes. On validation the ensemble was
+  even slightly below its members' average (87.77 vs. 87.98).
+
+### Bonus conclusion
+
+Neither pre-declared modification (round 1: pooling; round 2: ensembling) improved on our
+implementation of the paper's model, and we report both honestly. The bonus that counts is
+the demo app (`app.py`). What the two rounds do show: over 13 independently seeded runs of
+the original model (seed 42, seeds 1–3 and the nine ensemble members) its test accuracy
+averages 88.5%, so our reported 88.93% (seed 42) is a typical run, not a lucky one.
