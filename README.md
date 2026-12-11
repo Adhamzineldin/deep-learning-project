@@ -16,9 +16,10 @@ dataset (10,662 short review snippets, positive / negative), and compare it with
 | Ours: TF-IDF + MLP baseline | 22.14 % | 77.86 % | 77.85 % |
 
 BERT used the paper's settings (seed 42) and trained in 9.4 minutes on an RTX 4070 Laptop
-GPU; three more seeds give 88.77 ± 0.54 % test accuracy. Bonus: a demo app, and a
-three-seed test of two modified poolings. The one chosen on validation (mean pooling) did not
-beat the original on the test set, and we report that as is. Per-class precision / recall / F1, confusion matrices, training curves and the bonus
+GPU; three more seeds give 88.77 ± 0.54 % test accuracy. Bonus: a demo app, and two
+pre-declared attempts to improve the model, each with 3 seeds: modified pooling (round 1)
+and an ensemble of three BERTs (round 2). Neither beat the original on the test set, and we
+report both as is. Per-class precision / recall / F1, confusion matrices, training curves and the bonus
 experiment: [`submission/results/comparison.md`](submission/results/comparison.md).
 What we fixed and how it changed accuracy and overfitting:
 [`submission/docs/FINDINGS.md`](submission/docs/FINDINGS.md).
