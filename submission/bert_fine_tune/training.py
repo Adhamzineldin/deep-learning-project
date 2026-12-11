@@ -1,331 +1,179 @@
+"""The fine-tuning loop.
 
-import csv
-import json
+``fit`` receives the model and the DataLoaders instead of creating them, so
+the same loop can be tested on a tiny model and reused by the seed runner.
+
+After every epoch it scores the validation set and keeps the weights with the
+best validation F1 (the paper: "save the best model on the validation set").
+The test set is never touched here.
+"""
+
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import torch
-import torch.nn as nn
+from sklearn.metrics import accuracy_score, f1_score
+from torch import nn
 
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-)
+from bert_fine_tune.checkpoints import save_weights
+from bert_fine_tune.optimization import build_optimizer, build_scheduler
+from evaluation.metrics import write_json
 
-from torch.optim import Adam
+CHECKPOINT_NAME = "best_model.pt"
 
 
-def run_epoch(model, loader, criterion, device, optimizer=None):
-    """
-    Run one epoch.
-
-    If optimizer is provided:
-        Training mode with backpropagation.
-
-    Otherwise:
-        Evaluation mode without updating model weights.
-    """
-
-    is_training = optimizer is not None
-
-    if is_training:
-        model.train()
-    else:
-        model.eval()
-
-    total_loss = 0.0
-    all_predictions = []
-    all_labels = []
-
-    for batch in loader:
-
-        labels = batch["labels"].to(device)
-
-        inputs = {
-            key: value.to(device)
-            for key, value in batch.items()
-            if key != "labels"
-        }
-
-        if is_training:
-            optimizer.zero_grad()
-
-        with torch.set_grad_enabled(is_training):
-
-            logits = model(**inputs)
-            loss = criterion(logits, labels)
-
-            if is_training:
-                loss.backward()
-                optimizer.step()
-
-        total_loss += loss.item() * labels.size(0)
-
-        predictions = torch.argmax(logits, dim=1)
-
-        all_predictions.extend(
-            predictions.detach().cpu().tolist()
-        )
-
-        all_labels.extend(
-            labels.detach().cpu().tolist()
-        )
-
-    average_loss = total_loss / len(loader.dataset)
-
-    metrics = {
-        "loss": average_loss,
-
-        "accuracy": accuracy_score(
-            all_labels,
-            all_predictions
-        ),
-
-        "precision": precision_score(
-            all_labels,
-            all_predictions,
-            zero_division=0
-        ),
-
-        "recall": recall_score(
-            all_labels,
-            all_predictions,
-            zero_division=0
-        ),
-
-        "f1": f1_score(
-            all_labels,
-            all_predictions,
-            zero_division=0
-        ),
-    }
-
-    return metrics
+@dataclass
+class EpochScores:
+    loss: float
+    accuracy: float
+    f1: float
 
 
-def save_training_history(history, output_dir):
-    """
-    Save training history after every epoch.
-    """
-
-    history_path = output_dir / "training_history.csv"
-
-    with open(
-        history_path,
-        "w",
-        newline="",
-        encoding="utf-8"
-    ) as csv_file:
-
-        writer = csv.DictWriter(
-            csv_file,
-            fieldnames=history[0].keys()
-        )
-
-        writer.writeheader()
-        writer.writerows(history)
-
-    print(f"Training history saved: {history_path}")
+@dataclass
+class TrainingResult:
+    best_epoch: int = 0
+    best_val_f1: float = -1.0
+    history: list = field(default_factory=list)
+    training_seconds: float = 0.0
+    checkpoint_path: Path | None = None
 
 
-def save_best_model(model, output_dir):
-    """
-    Save only model weights.
-
-    Optimizer state is intentionally excluded
-    to reduce checkpoint size.
-    """
-
-    checkpoint_path = output_dir / "best_model.pt"
-
-    temporary_path = output_dir / "best_model.tmp"
-
-    state_dict = {
-        key: value.detach().cpu()
-        for key, value in model.state_dict().items()
-    }
-
-    torch.save(state_dict, temporary_path)
-
-    temporary_path.replace(checkpoint_path)
-
-    print(f"Best model weights saved: {checkpoint_path}")
+def move_to_device(batch: dict, device) -> dict:
+    return {name: tensor.to(device) for name, tensor in batch.items()}
 
 
-def save_training_summary(
-    output_dir,
-    best_epoch,
-    best_val_f1,
-    training_time_sec,
-    learning_rate,
-    epochs,
-):
-    """
-    Save a summary of the completed training process.
-    """
-
-    summary = {
-        "best_epoch": best_epoch,
-        "best_validation_f1": best_val_f1,
-        "training_time_sec": training_time_sec,
-        "training_time_minutes": training_time_sec / 60,
-        "learning_rate": learning_rate,
-        "epochs": epochs,
-        "optimizer": "Adam",
-        "checkpoint": "best_model.pt",
-    }
-
-    summary_path = output_dir / "training_summary.json"
-
-    with open(
-        summary_path,
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        json.dump(summary, file, indent=4)
-
-    print(f"Training summary saved: {summary_path}")
+def split_inputs(batch: dict):
+    """Separate the model inputs from the labels."""
+    inputs = {name: tensor for name, tensor in batch.items() if name != "labels"}
+    return inputs, batch["labels"]
 
 
-def train_model(
-    model,
-    loaders,
-    device,
-    output_dir,
-    learning_rate=2e-5,
-    epochs=4,
-):
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    model = model.to(device)
-
-    criterion = nn.CrossEntropyLoss()
-
-    optimizer = Adam(
-        model.parameters(),
-        lr=learning_rate
+def summarize(total_loss: float, labels: list, predictions: list) -> EpochScores:
+    return EpochScores(
+        loss=total_loss / len(labels),
+        accuracy=accuracy_score(labels, predictions),
+        f1=f1_score(labels, predictions, zero_division=0),
     )
 
-    best_val_f1 = -1.0
-    best_epoch = 0
 
-    history = []
+def train_one_epoch(model, loader, optimizer, scheduler, loss_fn, device, max_grad_norm) -> EpochScores:
+    model.train()  # dropout on
+    total_loss, all_labels, all_predictions = 0.0, [], []
 
-    training_start = time.time()
+    for batch in loader:
+        inputs, labels = split_inputs(move_to_device(batch, device))
 
-    print(f"Device: {device}")
-    print(f"Training samples: {len(loaders['train'].dataset)}")
-    print(f"Validation samples: {len(loaders['validation'].dataset)}")
-    print(f"Epochs: {epochs}")
-    print(f"Learning rate: {learning_rate}")
-    print("Optimizer: Adam")
-    print("Checkpoint: model weights only")
-    print("-" * 60)
+        optimizer.zero_grad()
+        logits = model(**inputs)
+        loss = loss_fn(logits, labels)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
+        optimizer.step()
+        scheduler.step()  # the learning rate changes after every batch
 
-    for epoch in range(1, epochs + 1):
+        total_loss += loss.item() * len(labels)
+        all_labels += labels.tolist()
+        all_predictions += logits.argmax(dim=1).tolist()
 
-        epoch_start = time.time()
-
-
-        train_metrics = run_epoch(
-            model=model,
-            loader=loaders["train"],
-            criterion=criterion,
-            device=device,
-            optimizer=optimizer,
-        )
+    return summarize(total_loss, all_labels, all_predictions)
 
 
-        val_metrics = run_epoch(
-            model=model,
-            loader=loaders["validation"],
-            criterion=criterion,
-            device=device,
-        )
+@torch.no_grad()
+def predict(model, loader, device):
+    """Return (true labels, predicted labels, total loss) for a whole split."""
+    model.eval()  # dropout off
+    loss_fn = nn.CrossEntropyLoss(reduction="sum")
+    total_loss, all_labels, all_predictions = 0.0, [], []
 
-        epoch_time = time.time() - epoch_start
+    for batch in loader:
+        inputs, labels = split_inputs(move_to_device(batch, device))
+        logits = model(**inputs)
+        total_loss += loss_fn(logits, labels).item()
+        all_labels += labels.tolist()
+        all_predictions += logits.argmax(dim=1).tolist()
 
-        row = {
-            "epoch": epoch,
+    return all_labels, all_predictions, total_loss
 
-            "train_loss": train_metrics["loss"],
-            "train_accuracy": train_metrics["accuracy"],
-            "train_precision": train_metrics["precision"],
-            "train_recall": train_metrics["recall"],
-            "train_f1": train_metrics["f1"],
 
-            "val_loss": val_metrics["loss"],
-            "val_accuracy": val_metrics["accuracy"],
-            "val_precision": val_metrics["precision"],
-            "val_recall": val_metrics["recall"],
-            "val_f1": val_metrics["f1"],
+@torch.no_grad()
+def predict_probabilities(model, loader, device):
+    """Return (true labels, class probabilities of shape (n, 2)) for a whole split."""
+    model.eval()
+    all_labels, all_probabilities = [], []
+    for batch in loader:
+        inputs, labels = split_inputs(move_to_device(batch, device))
+        all_probabilities.append(torch.softmax(model(**inputs), dim=1).cpu())
+        all_labels += labels.tolist()
+    return np.array(all_labels), torch.cat(all_probabilities).numpy()
 
-            "epoch_time_sec": epoch_time,
-        }
 
-        history.append(row)
+def evaluate(model, loader, device) -> EpochScores:
+    labels, predictions, total_loss = predict(model, loader, device)
+    return summarize(total_loss, labels, predictions)
 
-        print(f"\nEpoch {epoch}/{epochs}")
 
-        print(
-            f"Train | Loss: {train_metrics['loss']:.4f} "
-            f"| Accuracy: {train_metrics['accuracy']:.4f} "
-            f"| F1: {train_metrics['f1']:.4f}"
-        )
-
-        print(
-            f"Val   | Loss: {val_metrics['loss']:.4f} "
-            f"| Accuracy: {val_metrics['accuracy']:.4f} "
-            f"| F1: {val_metrics['f1']:.4f}"
-        )
-
-        print(f"Epoch time: {epoch_time:.1f} seconds")
-
-        if val_metrics["f1"] > best_val_f1:
-
-            best_val_f1 = val_metrics["f1"]
-            best_epoch = epoch
-
-            save_best_model(
-                model=model,
-                output_dir=output_dir
-            )
-
-            print(
-                f"New best model! "
-                f"Validation F1: {best_val_f1:.4f}"
-            )
-
-        save_training_history(
-            history=history,
-            output_dir=output_dir
-        )
-
-        save_training_summary(
-            output_dir=output_dir,
-            best_epoch=best_epoch,
-            best_val_f1=best_val_f1,
-            training_time_sec=time.time() - training_start,
-            learning_rate=learning_rate,
-            epochs=epochs,
-        )
-
-    total_time = time.time() - training_start
-
-    print("\nTraining completed.")
-    print(f"Best validation F1: {best_val_f1:.4f}")
-    print(f"Best epoch: {best_epoch}")
-    print(f"Total training time: {total_time / 60:.2f} minutes")
-    print(f"Best checkpoint: {output_dir / 'best_model.pt'}")
-
+def history_row(epoch: int, train: EpochScores, val: EpochScores, seconds: float) -> dict:
     return {
-        "best_val_f1": best_val_f1,
-        "best_epoch": best_epoch,
-        "training_time_sec": total_time,
-        "history": history,
-        "checkpoint_path": str(output_dir / "best_model.pt"),
+        "epoch": epoch,
+        "train_loss": train.loss, "train_accuracy": train.accuracy, "train_f1": train.f1,
+        "val_loss": val.loss, "val_accuracy": val.accuracy, "val_f1": val.f1,
+        "epoch_seconds": seconds,
     }
+
+
+def log_epoch(row: dict, epochs: int) -> None:
+    print(
+        f"Epoch {row['epoch']}/{epochs} | "
+        f"train loss {row['train_loss']:.4f} acc {row['train_accuracy']:.4f} | "
+        f"val loss {row['val_loss']:.4f} acc {row['val_accuracy']:.4f} f1 {row['val_f1']:.4f} | "
+        f"{row['epoch_seconds']:.0f}s",
+        flush=True,
+    )
+
+
+def save_progress(result: TrainingResult, config, output_dir: Path) -> None:
+    """Write the history and summary after every epoch, so a crash loses little."""
+    pd.DataFrame(result.history).to_csv(output_dir / "training_history.csv", index=False)
+    write_json({
+        "best_epoch": result.best_epoch,
+        "best_validation_f1": result.best_val_f1,
+        "training_seconds": result.training_seconds,
+        "checkpoint": CHECKPOINT_NAME,
+        "config": config.to_dict(),
+    }, output_dir / "training_summary.json")
+
+
+def fit(model, loaders: dict, config, device, output_dir: Path) -> TrainingResult:
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    model.to(device)
+
+    loss_fn = nn.CrossEntropyLoss()
+    optimizer = build_optimizer(model, config)
+    scheduler = build_scheduler(optimizer, config, steps_per_epoch=len(loaders["train"]))
+    result = TrainingResult(checkpoint_path=output_dir / CHECKPOINT_NAME)
+    started = time.time()
+
+    for epoch in range(1, config.epochs + 1):
+        epoch_started = time.time()
+        train_scores = train_one_epoch(
+            model, loaders["train"], optimizer, scheduler, loss_fn, device, config.max_grad_norm
+        )
+        val_scores = evaluate(model, loaders["validation"], device)
+
+        row = history_row(epoch, train_scores, val_scores, time.time() - epoch_started)
+        result.history.append(row)
+        log_epoch(row, config.epochs)
+
+        if val_scores.f1 > result.best_val_f1:
+            result.best_val_f1, result.best_epoch = val_scores.f1, epoch
+            save_weights(model, result.checkpoint_path)
+            print(f"  new best validation F1 -> saved {CHECKPOINT_NAME}")
+
+        result.training_seconds = time.time() - started
+        save_progress(result, config, output_dir)
+
+    return result
