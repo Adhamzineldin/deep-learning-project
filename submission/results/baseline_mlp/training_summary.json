@@ -1,0 +1,32 @@
+{
+  "config": {
+    "seed": 42,
+    "epochs": 10,
+    "batch_size": 64,
+    "device": "cpu",
+    "learning_rate": 0.001,
+    "optimizer": "Adam",
+    "loss": "CrossEntropyLoss",
+    "layer_sizes": [
+      20000,
+      128,
+      2
+    ],
+    "activation": "ReLU",
+    "dropout_rate": 0.3,
+    "tfidf": {
+      "max_features": 20000,
+      "ngram_range": [
+        1,
+        2
+      ],
+      "min_df": 2,
+      "sublinear_tf": true
+    }
+  },
+  "best_epoch": 2,
+  "best_val_loss": 0.45167877090357483,
+  "best_val_accuracy": 0.7889305816135085,
+  "training_seconds": 26.197514700001193,
+  "test_loss": 0.48091193675771216
+}
