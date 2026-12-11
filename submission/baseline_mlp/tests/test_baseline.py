@@ -9,9 +9,9 @@ import torch
 from scipy.sparse import csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from adham_baseline import cli
-from adham_baseline.model import build_mlp
-from adham_baseline.training import initialize_runtime, run_epoch, train
+from baseline_mlp import train as train_script
+from baseline_mlp.model import build_mlp
+from baseline_mlp.training import initialize_runtime, run_epoch, train
 
 
 def test_evaluation_preserves_row_order_and_weights_partial_batch():
@@ -52,25 +52,27 @@ def test_cli_saves_compatible_artifacts(tmp_path, monkeypatch):
     splits = ("train", "validation", "test")
     features = {"vectorizer": vectorizer, "X": dict.fromkeys(splits, X),
                 "y": dict.fromkeys(splits, y)}
-    monkeypatch.setattr(cli, "build_tfidf_features", lambda: features)
-    cli.main(["--epochs", "3", "--out", str(tmp_path)])
+    monkeypatch.setattr(train_script, "build_tfidf_features", lambda: features)
+    train_script.main(["--epochs", "3", "--out", str(tmp_path)])
     assert {p.name for p in tmp_path.iterdir()} == {
-        "adham_mlp.pt", "adham_training_log.csv", "adham_test_predictions.csv",
-        "adham_tfidf.joblib", "adham_results.json",
+        "mlp.pt", "training_history.csv", "test_predictions.csv", "test_metrics.json",
+        "confusion_matrix.csv", "training_summary.json", "tfidf_vectorizer.joblib",
     }
-    history = pd.read_csv(tmp_path / "adham_training_log.csv")
-    predictions = pd.read_csv(tmp_path / "adham_test_predictions.csv")
-    metrics = json.loads((tmp_path / "adham_results.json").read_text())
-    assert metrics["best_epoch"] == int(history.loc[history.val_loss.idxmin(), "epoch"])
+    history = pd.read_csv(tmp_path / "training_history.csv")
+    predictions = pd.read_csv(tmp_path / "test_predictions.csv")
+    summary = json.loads((tmp_path / "training_summary.json").read_text())
+    metrics = json.loads((tmp_path / "test_metrics.json").read_text())
+    assert summary["best_epoch"] == int(history.loc[history.val_loss.idxmin(), "epoch"])
     np.testing.assert_array_equal(predictions.row_index, np.arange(len(y)))
     np.testing.assert_array_equal(predictions.y_true, y)
     model = build_mlp(X.shape[1])
-    model.load_state_dict(torch.load(tmp_path / "adham_mlp.pt", weights_only=True))
+    model.load_state_dict(torch.load(tmp_path / "mlp.pt", weights_only=True))
     model.eval()
     with torch.no_grad():
         expected = model(torch.from_numpy(X.toarray())).argmax(dim=1).numpy()
     np.testing.assert_array_equal(predictions.y_pred, expected)
-    assert metrics["test_accuracy"] == pytest.approx(np.mean(expected == y))
+    assert metrics["accuracy"] == pytest.approx(np.mean(expected == y))
+    assert np.sum(metrics["confusion_matrix"]) == len(y)
 
 
 def test_train_rejects_nonfinite_validation_loss(tmp_path):

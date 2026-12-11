@@ -1,4 +1,4 @@
-"""Member 4's MLP for classifying Rotten Tomatoes reviews."""
+"""The baseline MLP for classifying Rotten Tomatoes reviews."""
 
 # PyTorch's nn layers define computations and store the weights training updates.
 from torch import nn
