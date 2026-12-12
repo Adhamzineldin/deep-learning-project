@@ -1,6 +1,6 @@
-# Preprocessing and Data Pipeline (Member 3)
+# Preprocessing and Data Pipeline
 
-The `preprocessing/` package turns Member 2's split files in
+The `preprocessing/` package turns the split files in
 `data/processed/rotten_tomatoes/` into ready-to-train inputs for both models:
 
 * **Baseline:** TF-IDF features → MLP
@@ -13,7 +13,7 @@ The `preprocessing/` package turns Member 2's split files in
 | `tfidf_pipeline.py` | TF-IDF vectorizer fitted on train only |
 | `run_preprocessing.py` | Runs everything and saves the outputs to `artifacts/` |
 | `tests/test_pipeline.py` | Pipeline checks (run before any training) |
-| `Member3_Preprocessing.ipynb` | Colab notebook: install, test, run, usage examples |
+| `notebooks/preprocessing_walkthrough.ipynb` | Colab notebook: install, test, run, usage examples |
 
 ## 1. Quick start
 
@@ -26,20 +26,17 @@ pytest preprocessing/tests -v                 # check the pipeline first
 python -m preprocessing.run_preprocessing     # writes artifacts/
 ```
 
-**For the BERT model owner:**
+**For BERT** (`bert_fine_tune/data.py` does exactly this, with batch size 24):
 
 ```python
 from preprocessing.bert_pipeline import build_bert_dataloaders
 
-loaders, info = build_bert_dataloaders(batch_size=32, seed=42)
+loaders, info = build_bert_dataloaders(batch_size=24, seed=42, max_length=128)
 for batch in loaders["train"]:
-    batch = {k: v.to(device) for k, v in batch.items()}
-    out = model(**batch)        # BertForSequenceClassification
-    out.loss.backward()
+    ...   # dict with input_ids, attention_mask, token_type_ids, labels
 ```
 
-Each batch is a dict containing `input_ids`, `attention_mask`, `token_type_ids`
-and `labels`. `info["max_length"]` is the sequence length that was used.
+`info["max_length"]` is the sequence length that was used.
 
 **For the baseline model owner:**
 
@@ -56,7 +53,7 @@ X_test,  y_test  = feats["X"]["test"], feats["y"]["test"]
 
 Both pipelines read their data through one function, `load_splits()`. It:
 
-* reads the three CSVs exactly as Member 2 saved them,
+* reads the three CSVs exactly as `prepare_rotten_tomatoes.py` saved them,
 * **never re-splits, re-shuffles or de-duplicates across splits**, and keeps the
   row order,
 * applies the same cleaning to every split.
@@ -73,7 +70,7 @@ exactly the same reviews with the same labels. The tests check this row by row
 
 ## 3. Missing and empty records
 
-Member 2's checks found no missing labels, no missing or empty text and no
+The dataset checks found no missing labels, no missing or empty text and no
 duplicates. The pipeline still guards against them so it won't break if the
 data changes:
 
@@ -153,13 +150,12 @@ candidate lengths.
 | | Train | Validation | Test |
 |---|---|---|---|
 | Shuffle | yes (seeded `torch.Generator`, default seed 42) | no | no |
-| Default batch size | 32 | 32 | 32 |
+| Batch size used for BERT | 24 | 24 | 24 |
 
 The seeded generator makes the training order reproducible between runs. Each
 epoch still gets a different shuffle, and the whole sequence of epochs repeats
-exactly when the loaders are rebuilt with the same seed. The
-paper used a batch size of 24. 32 fits easily on a Colab T4 at this sequence
-length, and `batch_size` can be changed.
+exactly when the loaders are rebuilt with the same seed. BERT uses the paper's
+batch size of 24 (`bert_fine_tune/config.py`); the function's own default is 32.
 
 ## 6. TF-IDF pipeline (baseline)
 

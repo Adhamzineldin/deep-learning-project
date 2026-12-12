@@ -1,0 +1,7 @@
+{
+  "device": "cuda",
+  "torch": "2.15.0+cu134",
+  "cuda": "13.4",
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "gpu_memory_gb": 8.6
+}

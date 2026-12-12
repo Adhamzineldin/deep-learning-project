@@ -1,206 +1,126 @@
+# Fine-tuning BERT for movie-review sentiment (Rotten Tomatoes)
 
-# Rotten Tomatoes sentiment classification
+We re-implement **BERT-FiT** from Sun et al. (2019), *How to Fine-Tune BERT for Text
+Classification?* ([arXiv:1905.05583](https://arxiv.org/abs/1905.05583)), which fine-tunes
+`bert-base-uncased` on eight datasets including IMDb movie reviews. We apply the same model
+to a **different dataset of the same task**: Cornell's Rotten Tomatoes sentence polarity
+dataset (10,662 short review snippets, positive / negative), and compare it with a simple
+**TF-IDF + MLP baseline** trained on the same split.
 
-| Folder | Contents |
-|---|---|
-| `submission/` | Team notebooks, preprocessing code and tests, and report material |
-| `data/processed/rotten_tomatoes/` | Shared training, validation, and test CSVs and dataset statistics |
-| `data/raw/` | Cornell's original Rotten Tomatoes text archive, plus archived IMDb and Hugging Face dataset copies |
-| `references/` | Research paper, upstream BERT implementations, and pretrained checkpoint link |
+## Results (test set, 1,066 reviews)
 
-The preprocessing code expects the processed CSVs in the repository layout above.
-
-If you package the work for submission, include `data/processed/rotten_tomatoes/` beside `submission/` so the code can load the shared splits.
-
-## Regenerate the Rotten Tomatoes splits
-
-The shared CSVs come from [Cornell's sentence polarity dataset v1.0](https://www.cs.cornell.edu/people/pabo/movie-review-data/).
-
-The preparation script reads the positive and negative text files inside the original archive, decodes them as Latin-1, checks the cleaned reviews for empty text and duplicates, and creates balanced train, validation, and test splits using seed 42. The older dataset-description PDF documents the previous splits.
-
-From the repository root:
-
-```sh
-python -m pip install -r submission/preprocessing/requirements.txt
-python submission/prepare_rotten_tomatoes.py
-```
-
-Open the EDA notebook to explore the generated CSVs. Both models use those same files.
-
-## Prepare TF-IDF features
-
-```sh
-cd submission
-python -m preprocessing.run_preprocessing --skip-bert
-```
-
-Generated features go to `submission/artifacts/`. See the preprocessing guide for the BERT workflow and tests.
-
-## BERT Fine-Tuning
-
-The BERT classifier uses `bert-base-uncased` and follows the standard single-task fine-tuning approach described in Sun et al. (2019), *How to Fine-Tune BERT for Text Classification?*
-
-### Model Configuration
-
-| Parameter | Value |
-|---|---|
-| Base model | `bert-base-uncased` |
-| Batch size | 16 |
-| Learning rate | 2e-5 |
-| Epochs | 4 |
-| Optimizer | Adam |
-| Dropout | 0.1 |
-| Random seed | 42 |
-| Maximum sequence length | 128 |
-| Scheduler | Slanted |
-
-Training was performed using a Kaggle Tesla T4 GPU. The best checkpoint was selected based on validation F1-score.
-
-### Training Results
-
-The best validation F1-score was **88.24% at Epoch 2**.
-
-| Epoch | Training Accuracy | Validation Accuracy | Validation F1 |
+| Model | Error rate | Accuracy | Macro F1 |
 |---|---:|---:|---:|
-| 1 | 83.34% | 87.62% | 87.71% |
-| 2 | 92.98% | 87.90% | 88.24% |
-| 3 | 97.19% | 87.34% | 87.51% |
-| 4 | 98.41% | 86.77% | 86.93% |
+| Paper: BERT-FiT on IMDb (Table 6) | 5.40 % | 94.60 % | – |
+| Ours: BERT on Rotten Tomatoes | 11.07 % | 88.93 % | 88.93 % |
+| Ours: TF-IDF + MLP baseline | 22.14 % | 77.86 % | 77.85 % |
 
-Validation performance decreased after Epoch 2 while training performance continued to improve, indicating overfitting. Therefore, the best checkpoint from Epoch 2 was used for testing.
+BERT used the paper's settings (seed 42) and trained in 9.4 minutes on an RTX 4070 Laptop
+GPU; three more seeds give 88.77 ± 0.54 % test accuracy. Bonus: a demo app, and two
+pre-declared attempts to improve the model, each with 3 seeds: modified pooling (round 1)
+and an ensemble of three BERTs (round 2). Neither beat the original on the test set, and we
+report both as is. Per-class precision / recall / F1, confusion matrices, training curves and the bonus
+experiment: [`submission/results/comparison.md`](submission/results/comparison.md).
+What we fixed and how it changed accuracy and overfitting:
+[`submission/docs/FINDINGS.md`](submission/docs/FINDINGS.md).
 
-## BERT Test Evaluation
-
-### Requirements
-
-Install the project dependencies from the repository root:
-
-```sh
-pip install -r requirements.txt
-```
-
-### Checkpoint Setup
-
-The trained model checkpoint is named `best_model.pt`.
-
-**The checkpoint is not included in the GitHub repository because of its large file size (approximately 418 MB). Each team member must download it separately using the shared Google Drive link below.**
-
-[Download BERT Model Checkpoint - Google Drive](https://drive.google.com/drive/folders/1f5Xi5dV6fn6tDiIuwXu-gZ8_60dV4Tkn?usp=sharing)
-
-#### Steps to Download and Set Up the Checkpoint
-
-1. Open the [Google Drive folder](https://drive.google.com/drive/folders/1f5Xi5dV6fn6tDiIuwXu-gZ8_60dV4Tkn?usp=sharing).
-2. Download the `best_model.pt` file to your computer.
-3. Open your local project folder.
-4. Navigate to `submission/bert_fine_tune/`.
-5. Place the downloaded `best_model.pt` file directly inside that folder.
-
-The final project structure should look like this:
+## Repository layout
 
 ```text
 deep-learning-project/
-│
-├── submission/
-│   └── bert_fine_tune/
-│       ├── best_model.pt
-│       ├── model.py
-│       ├── train_bert.py
-│       ├── training.py
-│       └── test_model.py
-│
+├── README.md                  this file
+├── requirements.txt           all dependencies
+├── pytest.ini                 `pytest` runs every test from the repository root
+├── app.py                     Streamlit demo (bonus)
 ├── data/
-│   └── processed/
-│       └── rotten_tomatoes/
-│
-├── app.py
-└── requirements.txt
+│   ├── raw/cornell_rt_polarity/rt-polaritydata.tar.gz   original dataset files
+│   └── processed/rotten_tomatoes/                       train / validation / test CSVs
+├── submission/
+│   ├── prepare_rotten_tomatoes.py   original files → stratified 80/10/10 split (seed 42)
+│   ├── project_paths.py             every folder location in one place
+│   ├── preprocessing/               cleaning, TF-IDF features, BERT tokenization
+│   ├── baseline_mlp/                TF-IDF + MLP baseline
+│   ├── bert_fine_tune/              the paper's model
+│   │   ├── config.py                all hyperparameters (paper defaults)
+│   │   ├── model.py                 BERT + pooling + dropout + linear
+│   │   ├── optimization.py          AdamW, layer-wise learning rates, warm-up schedule
+│   │   ├── training.py              training loop, best-on-validation checkpoint
+│   │   ├── train.py                 command line: train
+│   │   ├── evaluate.py              command line: score the checkpoint on the test set
+│   │   ├── predict.py               one-review predictions (used by the app)
+│   │   ├── run_seeds.py             bonus round 1: original vs. modified pooling, 3 seeds each
+│   │   ├── ensemble.py              average the probabilities of several models
+│   │   └── run_ensemble.py          bonus round 2: ensembles of three BERTs
+│   ├── evaluation/                  shared metrics, curves, results table
+│   ├── results/                     committed metrics, predictions, curves (evidence)
+│   ├── notebooks/                   EDA and preprocessing notebooks
+│   └── docs/                        preprocessing, baseline and BERT write-ups
+├── report/                    report, cover sheet and presentation
+└── references/papers/         the paper (PDF)
 ```
 
-**Important:** Make sure the checkpoint filename is exactly `best_model.pt`, and do not place it inside another folder.
+## Setup
 
-To verify that the checkpoint is in the correct location, run this command from the repository root:
-
-```powershell
-Test-Path submission\bert_fine_tune\best_model.pt
-```
-
-The expected output is:
-
-```text
-True
-```
-
-Each team member needs to download the checkpoint only once. There is no need to train the model again to run the evaluation.
-
-### Run Evaluation
-
-From the repository root, run:
+Tested with Python 3.14. From the repository root:
 
 ```sh
-python submission/bert_fine_tune/test_model.py
-```
-
-The script automatically loads the test CSV, tokenizer, BERT model, and checkpoint, then evaluates the model on the test set.
-
-Evaluation outputs are saved to:
-
-```text
-submission/bert_fine_tune/evaluation/
-```
-
-Generated files:
-
-- `test_metrics.txt`
-- `confusion_matrix.csv`
-- `test_predictions.csv`
-
-### Test Results
-
-| Metric | Score |
-|---|---:|
-| Accuracy | 87.05% |
-| Precision | 85.08% |
-| Recall | 89.87% |
-| F1-score | 87.41% |
-
-Confusion Matrix:
-
-| Actual / Predicted | Negative | Positive |
-|---|---:|---:|
-| Negative | 449 | 84 |
-| Positive | 54 | 479 |
-
-## Run the Sentiment Classification App
-
-The project includes a Streamlit app that uses the trained BERT model to predict the sentiment of a movie review.
-
-Make sure the checkpoint is downloaded from the shared Google Drive folder and placed at:
-
-```text
-submission/bert_fine_tune/best_model.pt
-```
-
-From the repository root, run:
-
-```sh
-streamlit run app.py
-```
-
-Open the local URL displayed in the terminal (usually `http://localhost:8501`).
-
-Enter a movie review to get:
-
-- Predicted sentiment: Positive or Negative
-- Model confidence score
-
-The app runs on CPU or CUDA if a compatible GPU environment is available.
-
-## Project Dependencies
-
-Install the shared dependencies from the repository root:
-
-```sh
+python -m venv .venv
+.venv\Scripts\activate            # Windows  (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements.txt
 ```
 
-For GPU training, install a PyTorch build compatible with your CUDA environment. The evaluation script and Streamlit app can also run on CPU.
+`requirements.txt` installs the CPU build of PyTorch. To train BERT on an NVIDIA GPU,
+replace it with a CUDA build (we used CUDA 13.4 on an RTX 4070 Laptop GPU):
+
+```sh
+pip install torch==2.15.0+cu134 --index-url https://download.pytorch.org/whl/cu134
+python -c "import torch; print(torch.cuda.is_available())"     # should print True
+```
+
+The BERT checkpoint (~418 MB) is not in Git. Download `best_model.pt` from the
+[team's Google Drive folder](https://drive.google.com/drive/folders/1f5Xi5dV6fn6tDiIuwXu-gZ8_60dV4Tkn?usp=sharing)
+and place it at `submission/bert_fine_tune/best_model.pt`. It is only needed for BERT
+evaluation and the demo app.
+
+## How to run
+
+Run these from the **`submission`** folder (`cd submission`) unless noted.
+
+| Step | Command | Time | Output |
+|---|---|---|---|
+| 0. Tests | `pytest` *(from the repository root)* | under a minute | 54 checks of data, models and metrics |
+| 1. Build the splits | `python prepare_rotten_tomatoes.py` | seconds | `data/processed/rotten_tomatoes/*.csv` (already committed) |
+| 2. Preprocess (optional) | `python -m preprocessing.run_preprocessing --skip-bert` | seconds | cleaned text and TF-IDF features in `artifacts/` |
+| 3. Baseline | `python -m baseline_mlp.train` | ~25 s, CPU | `results/baseline_mlp/` |
+| 4. Train BERT | `python -m bert_fine_tune.train --output-dir outputs/bert` | GPU; ~2.3 min per epoch on an RTX 4070 Laptop | `best_model.pt`, `training_history.csv`, config, summary, environment |
+| 5. Test BERT | `python -m bert_fine_tune.evaluate` | minutes | `results/bert/` (needs the checkpoint) |
+| 6. Results table + curves | `python -m evaluation.compare` | seconds | `results/comparison.md`, `results/figures/` |
+| 7. Demo app | `streamlit run app.py` *(from the repository root)* | – | http://localhost:8501 |
+| Bonus, round 1 | `python -m bert_fine_tune.run_seeds` | GPU; 9 runs of step 4 | `results/bonus/runs.csv`, `summary.csv` |
+| Bonus, round 2 | `python -m bert_fine_tune.run_ensemble` | GPU; 9 runs of step 4 | `results/bonus/round2_*.csv` |
+
+After step 4, copy `best_model.pt` to `submission/bert_fine_tune/`, and copy
+`training_history.csv`, `training_config.json`, `training_summary.json` and
+`environment.json` to `submission/results/bert/`, so steps 5–6 use the new model and record
+its settings.
+
+Every BERT hyperparameter can be changed on the command line, for example
+`python -m bert_fine_tune.train --learning-rate 3e-5 --batch-size 16 --seed 7`
+(`--help` lists them all).
+
+## Data
+
+* Source: [Cornell sentence polarity dataset v1.0](https://www.cs.cornell.edu/people/pabo/movie-review-data/)
+  (`rt-polaritydata.tar.gz`, 5,331 positive + 5,331 negative snippets), included in `data/raw/`.
+* Split: stratified 80 / 10 / 10 with seed 42 → 8,530 / 1,066 / 1,066, each exactly balanced,
+  with no duplicate review across splits. Both models use these same files.
+* The validation set chooses the checkpoint; the test set is used once, at the end.
+
+## Documentation
+
+* [Dataset description (PDF)](<submission/docs/Dataset Description – Rotten Tomatoes Movie Reviews.pdf>): source, splits, quality checks, length statistics, comparison with IMDb
+* [Preprocessing](submission/docs/PREPROCESSING.md): cleaning rules, tokenization, TF-IDF settings
+* [Baseline](submission/docs/BASELINE_MLP.md): TF-IDF + MLP model and results
+* [BERT](submission/docs/BERT_FINE_TUNING.md): model diagram, paper-vs-ours hyperparameters, bonus protocol
+* [Findings](submission/docs/FINDINGS.md): what we fixed, before/after accuracy, overfitting analysis
+* [Report, cover sheet and slides](report/): the written deliverables (guidelines §8)
