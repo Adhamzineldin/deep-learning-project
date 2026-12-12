@@ -31,7 +31,7 @@ from bert_fine_tune.data import load_dataloaders
 from bert_fine_tune.model import build_model
 from bert_fine_tune.reproducibility import pick_device, set_seed
 from bert_fine_tune.training import TrainingResult, fit
-from evaluation.metrics import write_json
+from bert_fine_tune.utils import write_json
 
 
 def parse_args(argv=None) -> tuple[BertConfig, Path]:

@@ -20,7 +20,7 @@ from torch import nn
 
 from bert_fine_tune.checkpoints import save_weights
 from bert_fine_tune.optimization import build_optimizer, build_scheduler
-from evaluation.metrics import write_json
+from bert_fine_tune.utils import write_json
 
 CHECKPOINT_NAME = "best_model.pt"
 
