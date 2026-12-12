@@ -9,6 +9,6 @@
 Every number in these files is read from `submission/results/` when they are built, so they
 match the code's output.
 
-Before submitting, search each file for **`[FILL IN`** and **`[CONFIRM`** (highlighted in
-yellow): university, faculty, course code, team number, supervisor, date, student IDs, the
-remaining members, and the spelling of two names inferred from GitHub usernames.
+Before submitting, search each file for **`[FILL IN`** (highlighted in yellow): course code,
+team number, supervisor and submission date. Names, student IDs and contributions are filled
+in; the cover pages give the names in Arabic, the report and slides in English.
