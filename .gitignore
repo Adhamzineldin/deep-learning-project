@@ -1,10 +1,14 @@
 .venv/
 venv/
+.idea/
 artifacts/
+outputs/
 __pycache__/
 .pytest_cache/
 /references/.upstream-git/
 .env
 
-# Local BERT checkpoint
-submission/bert_fine_tune/best_model.pt
+# Model weights are too large for Git; small result files in
+# submission/results/ (metrics, predictions, curves) are committed.
+*.pt
+*.joblib
