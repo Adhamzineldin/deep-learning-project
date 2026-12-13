@@ -82,7 +82,7 @@ What protects the final model from overfitting:
    layers slow down memorisation.
 
 The baseline overfits much more: 100% training accuracy by epoch 8 while validation loss
-rises from epoch 2 (`results/figures/baseline_mlp_curves.png`). It is also protected by
+rises from epoch 2 (`results/figures/baseline_mlp_loss_curve.png`). It is also protected by
 keeping its lowest-validation-loss epoch.
 
 Why so early? The dataset is small (8,530 one-sentence reviews) and BERT has 110 M

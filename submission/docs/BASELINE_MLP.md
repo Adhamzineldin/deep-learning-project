@@ -33,7 +33,7 @@ checkpoint with the **lowest validation loss**, which is then scored once on the
 | CPU training + validation time | ≈ 25 s |
 
 Training accuracy reaches 100 % by epoch 8 while validation loss rises after epoch 2:
-the model overfits (see `results/figures/baseline_mlp_curves.png`). Validation accuracy
+the model overfits (see `results/figures/baseline_mlp_loss_curve.png`). Validation accuracy
 peaked at 79.55 % in epoch 1, but validation cross-entropy was lowest at epoch 2, and the
 run selects by cross-entropy.
 

@@ -88,13 +88,13 @@ Run these from the **`submission`** folder (`cd submission`) unless noted.
 
 | Step | Command | Time | Output |
 |---|---|---|---|
-| 0. Tests | `pytest` *(from the repository root)* | under a minute | 54 checks of data, models and metrics |
+| 0. Tests | `pytest` *(from the repository root)* | under a minute | 60 checks of data, models and metrics |
 | 1. Build the splits | `python prepare_rotten_tomatoes.py` | seconds | `data/processed/rotten_tomatoes/*.csv` (already committed) |
 | 2. Preprocess (optional) | `python -m preprocessing.run_preprocessing --skip-bert` | seconds | cleaned text and TF-IDF features in `artifacts/` |
 | 3. Baseline | `python -m baseline_mlp.train` | ~25 s, CPU | `results/baseline_mlp/` |
 | 4. Train BERT | `python -m bert_fine_tune.train --output-dir outputs/bert` | GPU; ~2.3 min per epoch on an RTX 4070 Laptop | `best_model.pt`, `training_history.csv`, config, summary, environment |
 | 5. Test BERT | `python -m bert_fine_tune.evaluate` | minutes | `results/bert/` (needs the checkpoint) |
-| 6. Results table + curves | `python -m evaluation.compare` | seconds | `results/comparison.md`, `results/figures/` |
+| 6. Results table + curves | `python -m evaluation.run_evaluation` | seconds | `results/evaluation_comparison.md`, `results/figures/` |
 | 7. Demo app | `streamlit run app.py` *(from the repository root)* | – | http://localhost:8501 |
 | Bonus, round 1 | `python -m bert_fine_tune.run_seeds` | GPU; 9 runs of step 4 | `results/bonus/runs.csv`, `summary.csv` |
 | Bonus, round 2 | `python -m bert_fine_tune.run_ensemble` | GPU; 9 runs of step 4 | `results/bonus/round2_*.csv` |

@@ -69,11 +69,11 @@ python -m bert_fine_tune.train --output-dir outputs/bert
 Then copy `best_model.pt` to `submission/bert_fine_tune/`, copy `training_history.csv`,
 `training_config.json`, `training_summary.json` and `environment.json` to
 `submission/results/bert/`, and run `python -m bert_fine_tune.evaluate` and
-`python -m evaluation.compare`.
+`python -m evaluation.run_evaluation`.
 
 The committed results in `results/bert/` come from this run (paper settings, seed 42) on an
 RTX 4070 Laptop GPU; see `results/comparison.md` for the numbers and
-`results/figures/bert_curves.png` for the curves. Validation performance peaks early while
+`results/figures/bert_loss_curve.png` and `bert_accuracy_curve.png` for the curves. Validation performance peaks early while
 training accuracy keeps rising, so the best-on-validation checkpoint is used for the test set.
 
 ## Bonus: modified model (guidelines §9)
