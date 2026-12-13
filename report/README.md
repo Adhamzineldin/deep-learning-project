@@ -5,11 +5,12 @@
 | `report.docx` / `report.pdf` | Cover page, then: the paper, the new dataset, preprocessing, model diagrams and hyperparameters, test results with curves, discussion, bonus, what each member did |
 | `cover_sheet.docx` | The cover sheet on its own |
 | `presentation.pptx` | Slides: paper, model, dataset, results vs. the paper, bonus, team |
-| `Code_Study_Quick.pptx` / `.pdf` | Short study guide (69 slides): one slide per file, key ideas, results, live changes, question bank |
-| `Code_Study_Deck.pptx` / `.pdf` | Full study guide (217 slides) for the discussion: every line of the code explained, likely questions, live changes |
 
 Every number in these files is read from `submission/results/` when they are built, so they
 match the code's output.
 
 The cover pages give the team number (7, from the official cover sheet), the names in Arabic
 and the submission date; the report and slides give the names in English.
+
+The study guides for the discussion (`Code_Study_Quick` and `Code_Study_Deck`, `.pptx` and `.pdf`)
+are in [`submission/docs/`](../submission/docs/).
