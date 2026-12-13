@@ -6,7 +6,7 @@
 | `cover_sheet.docx` | The cover sheet on its own |
 | `presentation.pptx` | Slides: paper, model, dataset, results vs. the paper, bonus, team |
 | `Code_Study_Quick.pptx` / `.pdf` | Short study guide (69 slides): one slide per file, key ideas, results, live changes, question bank |
-| `Code_Study_Deck.pptx` / `.pdf` | Full study guide (213 slides) for the discussion: every line of the code explained, likely questions, live changes |
+| `Code_Study_Deck.pptx` / `.pdf` | Full study guide (217 slides) for the discussion: every line of the code explained, likely questions, live changes |
 
 Every number in these files is read from `submission/results/` when they are built, so they
 match the code's output.
