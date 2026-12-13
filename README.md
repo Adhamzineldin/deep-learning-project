@@ -82,6 +82,23 @@ The BERT checkpoint (~418 MB) is not in Git. Download `best_model.pt` from the
 and place it at `submission/bert_fine_tune/best_model.pt`. It is only needed for BERT
 evaluation and the demo app.
 
+### PyCharm
+
+1. **File → Open** the repository folder (not `submission/`).
+2. **Settings → Project → Python Interpreter → Add Interpreter → Existing**, and pick
+   `.venv\Scripts\python.exe` (create the venv first, as above).
+3. Pick a run configuration from the dropdown at the top right and press Run:
+
+| Run configuration | Runs |
+|---|---|
+| Demo app (Streamlit) | `streamlit run app.py`, then open http://localhost:8501 |
+| Tests (pytest) | all tests |
+| 1. Build the splits … 6. Evaluation | the steps in the table below |
+
+The demo app must be started with `streamlit run` (the configuration does this); running
+`app.py` with plain Python prints "missing ScriptRunContext" and shows nothing. Training and
+testing configurations write to `submission/outputs/`, so the committed results stay unchanged.
+
 ## How to run
 
 Run these from the **`submission`** folder (`cd submission`) unless noted.

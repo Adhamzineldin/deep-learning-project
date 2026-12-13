@@ -1,6 +1,10 @@
 .venv/
 venv/
-.idea/
+# PyCharm: share the project module and run configurations, keep personal settings local
+.idea/*
+!.idea/runConfigurations/
+!.idea/deep-learning-project.iml
+!.idea/modules.xml
 artifacts/
 outputs/
 __pycache__/
